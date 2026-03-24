@@ -2,7 +2,7 @@ name: cloud-games
 services:
   users-svc:
     build:
-      context: ../cloud-games-fase-2-users
+      context: ../cloud-games-fase-3-users
       dockerfile: Dockerfile
     container_name: users_svc_dev
     ports:

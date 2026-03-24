@@ -22,21 +22,21 @@ $caminhoProjetoInicial = "."
 
 switch ($ServicoEspecifico) {
     "users" {
-        $caminhoRaiz = "..\cloud-games-fase-2-users"
+        $caminhoRaiz = "..\cloud-games-fase-3-users"
         $caminhoProjetoInicial = ".\src\Fiap.CloudGames.API"
     }
     "catalog" {
-        $caminhoRaiz = "..\cloud-games-fase-2-catalog"
+        $caminhoRaiz = "..\cloud-games-fase-3-catalog"
         $caminhoProjetoInicial = ".\src\Fiap.CloudGames.API"
     }
     "payments" {
-        $caminhoRaiz = "..\cloud-games-fase-2-payments"
+        $caminhoRaiz = "..\cloud-games-fase-3-payments"
         $caminhoProjetoInicial = ".\src\Fiap.CloudGames.Worker"
     }
     "notifications" {
         Write-Host "Serviço $ServicoEspecifico não armazena dados" -ForegroundColor Red
         exit 1
-        # $caminhoRaiz = "..\cloud-games-fase-2-notifications"
+        # $caminhoRaiz = "..\cloud-games-fase-3-notifications"
         # $caminhoProjetoInicial = ".\src\Fiap.CloudGames.Worker"
     }
     default {

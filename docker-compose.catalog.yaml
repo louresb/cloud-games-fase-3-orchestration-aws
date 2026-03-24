@@ -2,7 +2,7 @@ name: cloud-games
 services:
   catalog-svc:
     build:
-      context: ../cloud-games-fase-2-catalog
+      context: ../cloud-games-fase-3-catalog
       dockerfile: Dockerfile
     container_name: catalog_svc_dev
     ports:

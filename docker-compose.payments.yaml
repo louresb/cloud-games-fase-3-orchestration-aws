@@ -2,7 +2,7 @@ name: cloud-games
 services:
   payments-svc:
     build:
-      context: ../cloud-games-fase-2-payments
+      context: ../cloud-games-fase-3-payments
       dockerfile: Dockerfile
     container_name: payments_svc_dev
     ports:

@@ -63,7 +63,7 @@ Este desafio foi estruturado para aplicar os conhecimentos adquiridos nas discip
 
 **Desenvolvimento:**
 
-*   Utilizar .NET 8 ou superior para todos os microsserviços.
+*   Utilizar .NET 10 ou superior para todos os microsserviços.
 *   Cada serviço deve ter sua própria solução (.sln) ou projeto (.csproj) dentro de seu respectivo repositório.
 
 **Containerização com Docker:**
