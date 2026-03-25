@@ -1,199 +1,315 @@
-![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?logo=rabbitmq&logoColor=white)
+# FIAP Cloud Games - Microsservico de Pagamentos (Fase 3)
 
-# Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 30 - Fase 3
+![Build & Tests](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments/actions/workflows/build-and-test.yml/badge.svg)
+[![Version](https://img.shields.io/github/v/tag/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments?label=version&sort=semver)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments/tags)
 
-## Sumário 📝
+Microsservico responsavel pelo ciclo de pagamentos da plataforma FIAP Cloud Games: criacao de transacoes, processamento de callback do gateway, estornos e publicacao de eventos para os demais servicos da plataforma.
 
-- Documentos
-  - [Instruções TC Fase 3](./docs/TC-NETT-FASE-2.md)
-  - [Processo de Colaboração](./docs/PROCESSO-COLABORACAO.md)
-  - [Fluxos](./docs/Fluxos/README.md)
-- Como rodar o projeto
-  - [com Docker Compose](./docs/Compose/README.md)
-  - [com Kubernetes](./docs/Kubernetes/README.md)
-- [Estrutura de pastas de cada repositório](#estrutura-de-pastas-de-cada-repositorio)
-- [Como Adicionar migrações e atualizar banco de dados](#como-adicionar-migracoes-e-atualizar-banco-de-dados)
+## Sumario
 
----
-
-<a id="sobre-o-projeto"></a>
-
-## 🎯 Sobre o Projeto
-
-Este repositório é responsável pela orquestração de todos os microsserviços da plataforma FIAP Cloud Games (FCG) desenvolvida na Fase 3 do Tech Challenge. 
-A aplicação evoluiu de uma **arquitetura monolítica** para uma **arquitetura de microsserviços orientada a eventos**, composta por:
-
-| Microsserviço | Repositório | Responsabilidade |
-|--------------|-------------|------------------|
-| **Users API** | [cloud-games-fase-3-users](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users) | Cadastro, autenticação (JWT) e autorização |
-| **Catalog API** | [cloud-games-fase-3-catalog](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog) | CRUD de jogos e fluxo de compra |
-| **Payments Worker** | [cloud-games-fase-3-payments](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments) | Processamento de pagamentos |
-| **Notifications Worker** | [cloud-games-fase-3-notifications](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications) | Envio de notificações por e-mail |
-
-**Infraestrutura:**
-
-- **SQL Server**:  3 bancos de dados isolados (Users, Catalog, Payments)
-- **RabbitMQ**:  Comunicação assíncrona via eventos
-- **Loki + Grafana**: Agregação e visualização de logs
+- [Arquitetura AWS (Fase 3)](#arquitetura-aws-fase-3)
+- [Diagrama de Arquitetura](#diagrama-de-arquitetura)
+- [Fluxo Assincrono](#fluxo-assincrono)
+- [Responsabilidades do Microsservico](#responsabilidades-do-microsservico)
+- [Fluxos de Integracao](#fluxos-de-integracao)
+- [Como Rodar o Projeto](#como-rodar-o-projeto)
+- [Estrutura de Pastas](#estrutura-de-pastas)
+- [Arquitetura do Projeto (Clean Architecture)](#arquitetura-do-projeto-clean-architecture)
+- [Tecnologias Utilizadas](#tecnologias-utilizadas)
+- [Variaveis de Ambiente](#variaveis-de-ambiente)
+- [Repositorios Relacionados](#repositorios-relacionados)
 
 ---
 
-<a id="estrutura-de-pastas-de-cada-repositorio"></a>
-## Estrutura de pastas de cada repositório 📁
+## Arquitetura AWS (Fase 3)
 
-```
-├── cloud-games-fase-3-orchestration-aws/		# Orquestração com Docker Compose e Kubernetes
-│ ├── docs/
-│ │ ├── Compose/							# Pasta com documentação do Docker Compose
-│ │ ├── Kubernetes/							# Pasta com documentação do Kubernetes
-│ │ ├── Fluxos/								# Pasta de fluxos
-│ │ ├── FLUXOS.md							# Sumário dos fluxos
-│ │ ├── PROCESSO-COLABORACAO.md				# Processo de Colaboração
-│ │ └── TC-NETT-FASE-2.md					# Instruções do Tech Challenge Fase 3
-│ │
-│ ├── k8s/									# Manifests do Kubernetes
-│ │
-│ ├── scripts/
-│ │ ├── docker-compose-commands.ps1			# Script para gerenciar os Docker Composes
-│ │ ├── manage-migrations.ps1				# Script para gerenciar migrações
-│ │ └── open-user-secrets.ps1				# Script para abrir o user-secrets de cada microsserviço
-│ │
-│ ├── .env									# Arquivo de variáveis de ambiente (não comitado)
-│ ├── .env.example							# Exemplo de arquivo de variáveis de ambiente
-│ ├── docker-compose.infra.yaml				# Arquivo Docker Compose para infraestrutura
-│ ├── docker-compose.users.yaml				# Arquivo Docker Compose para microsserviço de Usuários
-│ ├── docker-compose.catalog.yaml			# Arquivo Docker Compose para microsserviço de Catálogo
-│ ├── docker-compose.payments.yaml			# Arquivo Docker Compose para microsserviço de Pagamentos
-│ ├── docker-compose.notifications.yaml		# Arquivo Docker Compose para microsserviço de Notificações
-│ └── README.md
-│
-├── cloud-games-fase-3-users/				# Microsserviço de Usuários
-│ ├── .config/
-│ │ └── dotnet-tools.json					# Configurações de ferramentas do .NET CLI (EF Core)
-│ │
-│ ├── docs/
-│ │
-│ ├── k8s/									# Manifests do Kubernetes
-│ │
-│ ├── src/
-│ │ ├── Fiap.CloudGames.Api/				# Camada de API
-│ │ ├── Fiap.CloudGames.Application/		# Serviços de aplicação e casos de uso
-│ │ ├── Fiap.CloudGames.Domain/				# Entidades, Value Objects, Enums e Interfaces
-│ │ └── Fiap.CloudGames.Infrastructure/		# Implementações de persistência e integrações externas
-│ │
-│ ├── tests/
-│ │ └── Fiap.CloudGames.Tests/				# Testes Unitários
-│ │
-│ ├── .dockerignore							# Arquivo para ignorar arquivos no build do Docker
-│ ├── .editorconfig							# Configurações do Editor
-│ ├── .gitattributes						# Configurações do Git
-│ ├── .gitignore							# Arquivo para ignorar arquivos no Git
-│ ├── Dockerfile							# Arquivo Dockerfile para build da imagem
-│ ├── cloud-games-fase-3-users.sln			# Solução do Visual Studio
-│ └── README.md
-│
-├── cloud-games-fase-3-catalog/				# Microsserviço de Catálogo
-│ ├── .config/
-│ │ └── dotnet-tools.json					# Configurações de ferramentas do .NET CLI (EF Core)
-│ │
-│ ├── docs/
-│ │
-│ ├── k8s/									# Manifests do Kubernetes
-│ │
-│ ├── src/
-│ │ ├── Fiap.CloudGames.Api/				# Camada de API
-│ │ ├── Fiap.CloudGames.Application/		# Serviços de aplicação e casos de uso
-│ │ ├── Fiap.CloudGames.Domain/				# Entidades, Value Objects, Enums e Interfaces
-│ │ └── Fiap.CloudGames.Infrastructure/		# Implementações de persistência e integrações externas
-│ │
-│ ├── tests/
-│ │ └── Fiap.CloudGames.Tests/				# Testes Unitários
-│ │
-│ ├── .dockerignore							# Arquivo para ignorar arquivos no build do Docker
-│ ├── .editorconfig							# Configurações do Editor
-│ ├── .gitattributes						# Configurações do Git
-│ ├── .gitignore							# Arquivo para ignorar arquivos no Git
-│ ├── Dockerfile							# Arquivo Dockerfile para build da imagem
-│ ├── cloud-games-fase-3-catalog.sln		# Solução do Visual Studio
-│ └── README.md
-│
-├── cloud-games-fase-3-payments/			# Microsserviço de Pagamentos
-│ ├── .config/
-│ │ └── dotnet-tools.json					# Configurações de ferramentas do .NET CLI (EF Core)
-│ │
-│ ├── docs/
-│ │
-│ ├── k8s/									# Manifests do Kubernetes
-│ │
-│ ├── src/
-│ │ ├── Fiap.CloudGames.Worker/				# Camada de Worker
-│ │ ├── Fiap.CloudGames.Application/		# Serviços de aplicação e casos de uso
-│ │ ├── Fiap.CloudGames.Domain/				# Entidades, Value Objects, Enums e Interfaces
-│ │ └── Fiap.CloudGames.Infrastructure/		# Implementações de persistência e integrações externas
-│ │
-│ ├── tests/
-│ │ └── Fiap.CloudGames.Tests/				# Testes Unitários
-│ │
-│ ├── .dockerignore							# Arquivo para ignorar arquivos no build do Docker
-│ ├── .editorconfig							# Configurações do Editor
-│ ├── .gitattributes						# Configurações do Git
-│ ├── .gitignore							# Arquivo para ignorar arquivos no Git
-│ ├── Dockerfile							# Arquivo Dockerfile para build da imagem
-│ ├── cloud-games-fase-3-payments.sln		# Solução do Visual Studio
-│ └── README.md
-│
-└── cloud-games-fase-3-notifications/		# Microsserviço de Notificações
-  ├── .config/
-  │ └── dotnet-tools.json					# Configurações de ferramentas do .NET CLI (EF Core)
-  │
-  ├── docs/
-  │
-  ├── k8s/									# Manifests do Kubernetes
-  │
-  ├── src/
-  │ ├── Fiap.CloudGames.Worker/				# Camada de Worker
-  │ ├── Fiap.CloudGames.Application/		# Serviços de aplicação e casos de uso
-  │ ├── Fiap.CloudGames.Domain/				# Entidades, Value Objects, Enums e Interfaces
-  │ └── Fiap.CloudGames.Infrastructure/		# Implementações de persistência e integrações externas
-  │
-  ├── tests/
-  │ └── Fiap.CloudGames.Tests/				# Testes Unitários
-  │
-  ├── .dockerignore							# Arquivo para ignorar arquivos no build do Docker
-  ├── .editorconfig							# Configurações do Editor
-  ├── .gitattributes						# Configurações do Git
-  ├── .gitignore							# Arquivo para ignorar arquivos no Git
-  ├── Dockerfile							# Arquivo Dockerfile para build da imagem
-  ├── cloud-games-fase-3-notifications.sln			# Solução do Visual Studio
-  └── README.md
+A entrega da Fase 3 e executada integralmente em AWS, com deploy de servicos conteinerizados, mensageria assincrona e processamento orientado a eventos.
+
+Servicos AWS utilizados:
+
+- Amazon ECR para versionamento e armazenamento de imagens
+- Amazon ECS com Fargate para execucao do microsservico
+- Amazon SQS para filas e intercambio assincrono de mensagens
+- AWS Lambda para processamento de notificacoes orientadas a evento
+- Amazon CloudWatch para logs, metricas e observabilidade operacional
+- Terraform (via repositorio de orquestracao) para provisionamento de infraestrutura
+
+---
+
+## Diagrama de Arquitetura
+
+```mermaid
+flowchart LR
+    Client[API Gateway / Servicos de Dominio] --> ECS[Payments Service on ECS Fargate]
+    ECS --> SQL[(SQL Server)]
+    ECS --> SQS_CMD[SQS - payments.commands]
+    ECS --> SQS_EVT[SQS - catalog.events / notifications.events]
+    SQS_EVT --> LAMBDA[AWS Lambda - Notifications Processor]
+    ECS --> CW[Amazon CloudWatch Logs]
+    LAMBDA --> CW
 ```
 
 ---
 
-<a id="como-adicionar-migracoes-e-atualizar-banco-de-dados"></a>
-## Como Adicionar migrações e atualizar banco de dados 🛠️
+## Fluxo Assincrono
 
-Abra o terminal e navegue até o diretório de orquestração:
-``` bash
-cd .\cloud-games-fase-3-orchestration-aws\
+```mermaid
+sequenceDiagram
+    participant Catalog as Catalog Service
+    participant SQSCommands as SQS payments.commands
+    participant Payments as Payments Service
+    participant SQSEvents as SQS catalog.events / notifications.events
+    participant Lambda as AWS Lambda Notifications
+
+    Catalog->>SQSCommands: Publish Event (InitiatePaymentCommand)
+    Payments->>SQSCommands: Consume Message
+    Payments->>Payments: Process Event (create transaction + payment link)
+    Payments->>SQSEvents: Publish Event (PaymentLinkGeneratedEvent)
+    Lambda->>SQSEvents: Consume Message
+    Lambda->>Lambda: Process Event (notification workflow)
 ```
 
-Script para adicionar uma nova migração:
-``` bash
-# service_name = users|catalog|payments|notifications
-.\scripts\manage-migrations.ps1 service_name add "MigrationName"
+---
+
+## Responsabilidades do Microsservico
+
+- Gerar links de pagamento a partir de comandos recebidos
+- Processar callbacks do gateway no endpoint de webhook
+- Atualizar status de transacoes (Succeeded, Failed, Cancelled, Refunded)
+- Processar solicitacoes de estorno
+- Publicar eventos de dominio para os servicos de Catalogo e Notificacoes
+- Expor endpoint HTTP para simulacao e validacao de callbacks de pagamento
+
+---
+
+## Fluxos de Integracao
+
+### 1. Iniciacao de Pagamento
+
+```mermaid
+sequenceDiagram
+    participant Catalog as Catalog Service
+    participant SQSCommands as SQS payments.commands
+    participant Payments as Payments Service
+    participant SQSEvents as SQS catalog.events / notifications.events
+
+    Catalog->>SQSCommands: Publish Event (InitiatePaymentCommand)
+    Payments->>SQSCommands: Consume Message
+    Payments->>Payments: Process Event (create payment + link)
+    Payments->>SQSEvents: Publish Event (PaymentLinkGeneratedEvent)
 ```
 
-Script para atualizar o banco de dados:
-``` bash
-# service_name = users|catalog|payments|notifications
-.\scripts\manage-migrations.ps1 service_name update
+Entrada:
+
+- Queue: payments.commands
+- Message: InitiatePaymentCommand
+- Campos: OrderId, Amount, UserId, UserEmail
+
+Saida:
+
+- Queue: catalog.events e notifications.events
+- Event: PaymentLinkGeneratedEvent
+- Campos: OrderId, UserEmail, PaymentTransactionId, PaymentLinkUrl
+
+### 2. Processamento de Pagamento (Webhook)
+
+```mermaid
+sequenceDiagram
+    participant User as Usuario
+    participant Gateway as Payment Gateway
+    participant Payments as Payments Service
+    participant SQSEvents as SQS catalog.events / notifications.events
+
+    User->>Gateway: Acessa link de pagamento
+    Gateway->>Payments: POST /api/webhooks/gateway-notification
+    Payments->>Payments: Process Event (update payment status)
+    alt Pagamento aprovado
+        Payments->>SQSEvents: Publish Event (PaymentSucceededEvent)
+    else Pagamento rejeitado/cancelado
+        Payments->>SQSEvents: Publish Event (PaymentFailedEvent)
+    end
 ```
 
-Script para remover a última migração (que esteja pendente de atualização no banco de dados):
-``` bash
-# service_name = users|catalog|payments|notifications
-.\scripts\manage-migrations.ps1 service_name remove
+Endpoint:
+
+- URL: POST /api/webhooks/gateway-notification
+- Header: X-WEBHOOK-API-KEY
+- Payload: PaymentGatewayCallbackDto
+
+### 3. Estorno de Pagamento
+
+```mermaid
+sequenceDiagram
+    participant Catalog as Catalog Service
+    participant SQSCommands as SQS payments.commands
+    participant Payments as Payments Service
+    participant SQSEvents as SQS catalog.events / notifications.events
+
+    Catalog->>SQSCommands: Publish Event (RefundPaymentCommand)
+    Payments->>SQSCommands: Consume Message
+    Payments->>Payments: Process Event (validate and refund)
+    alt Estorno concluido
+        Payments->>SQSEvents: Publish Event (PaymentRefundedEvent)
+    else Erro no estorno
+        Payments->>SQSEvents: Publish Event (PaymentFailedEvent)
+    end
 ```
+
+Entrada:
+
+- Queue: payments.commands
+- Message: RefundPaymentCommand
+- Campos: OrderId, UserId, Reason
+
+Saida:
+
+- Queue: catalog.events e notifications.events
+- Events: PaymentRefundedEvent, PaymentFailedEvent
+
+---
+
+## Como Rodar o Projeto
+
+### Pre-requisitos
+
+- Git
+- .NET SDK 8+
+- SQL Server acessivel para a aplicacao
+- dotnet-ef (restaurado via tool manifest)
+
+### Execucao local com .NET
+
+1. Clonar o repositorio
+
+   ```bash
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments.git
+   cd cloud-games-fase-3-payments
+   ```
+
+2. Restaurar ferramentas e dependencias
+
+   ```bash
+   dotnet tool restore
+   dotnet restore ./cloud-games-fase-3-payments.sln
+   ```
+
+3. Configurar secrets locais
+
+   ```bash
+   cd src/Fiap.CloudGames.Worker
+   dotnet user-secrets init
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=CloudGamesPayments;User Id=sa;Password=SuaSenha;TrustServerCertificate=True;"
+   dotnet user-secrets set "PaymentSettings:WebhookApiKey" "your-local-api-key-for-testing"
+   ```
+
+4. Aplicar migracoes
+
+   ```bash
+   cd ../../
+   dotnet ef database update --project src/Fiap.CloudGames.Infrastructure --startup-project src/Fiap.CloudGames.Worker --context AppDbContext
+   ```
+
+5. Executar o servico
+
+   ```bash
+   dotnet run --project src/Fiap.CloudGames.Worker
+   ```
+
+6. Validar endpoints
+
+- Swagger UI: http://localhost:5000/swagger
+- OpenAPI JSON: http://localhost:5000/swagger/v1/swagger.json
+- Health check live: http://localhost:5000/health/live
+- Health check ready: http://localhost:5000/health/ready
+
+### Deploy e infraestrutura em AWS
+
+Provisionamento, pipelines e infraestrutura de execucao em AWS estao centralizados no repositorio de orquestracao:
+
+- https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws
+
+---
+
+## Estrutura de Pastas
+
+```text
+.
+├── .config/
+├── src/
+│   ├── Fiap.CloudGames.Worker/
+│   ├── Fiap.CloudGames.Application/
+│   │   └── Payments/
+│   ├── Fiap.CloudGames.Domain/
+│   │   └── Payments/
+│   ├── Fiap.CloudGames.Infrastructure/
+│   │   ├── Payments/
+│   │   └── Persistence/
+│   └── Fiap.CloudGames.Payments.Lambda/
+├── tests/
+│   └── Fiap.CloudGames.Tests/
+├── Dockerfile
+├── cloud-games-fase-3-payments.sln
+└── README.md
+```
+
+---
+
+## Arquitetura do Projeto (Clean Architecture)
+
+O microsservico adota Clean Architecture para isolamento de responsabilidades e evolucao segura de regras de negocio.
+
+Camadas:
+
+- Worker: exposicao HTTP, composicao da aplicacao e bootstrap
+- Application: casos de uso, handlers, eventos e contratos de aplicacao
+- Domain: entidades, enums e contratos de dominio
+- Infrastructure: persistencia, integracoes externas e implementacoes tecnicas
+- Lambda: publicacao/processamento de eventos para notificacoes na arquitetura AWS
+
+---
+
+## Tecnologias Utilizadas
+
+- .NET 8 / ASP.NET Core
+- Entity Framework Core (SQL Server)
+- AWS SDK for .NET (SQS)
+- AWS Lambda (.NET)
+- Amazon ECS Fargate
+- Amazon ECR
+- Amazon SQS
+- Amazon CloudWatch
+- Terraform (repositorio de orquestracao)
+- Swagger / OpenAPI
+- Serilog
+
+---
+
+## Variaveis de Ambiente
+
+### Runtime da aplicacao
+
+| Variavel | Descricao | Exemplo |
+|---|---|---|
+| ASPNETCORE_ENVIRONMENT | Ambiente de execucao | Development |
+| ConnectionStrings__DefaultConnection | Connection string do banco de dados | Server=localhost,1433;Database=CloudGamesPayments;User Id=sa;Password=***;TrustServerCertificate=True; |
+| PaymentSettings__WebhookApiKey | API key para autenticacao do webhook | your-local-api-key-for-testing |
+| Queues__Payments__Commands | Nome da fila de comandos de pagamentos | payments.commands |
+| Queues__Payments__Events | Nome da fila de eventos de pagamentos | payments.events |
+| Queues__Catalog__Events | Nome da fila de eventos de catalogo | catalog.events |
+| Queues__Notifications__Events | Nome da fila de eventos de notificacoes | notifications.events |
+
+### Runtime da Lambda
+
+| Variavel | Descricao | Exemplo |
+|---|---|---|
+| PAYMENTS_NOTIFICATIONS_QUEUE_URL | URL da fila SQS de notificacoes | https://sqs.us-east-1.amazonaws.com/123456789012/payments-notifications |
+| CORRELATION_ID | Correlation ID para rastreabilidade do evento | 9f1d0c4a-7f2e-4f86-9f17-7bb6f9f1e2ac |
+
+---
+
+## Repositorios Relacionados
+
+- Orquestracao AWS: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws
+- Usuarios: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users
+- Catalogo: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog
+- Notificacoes: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications
