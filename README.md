@@ -1,315 +1,122 @@
-# FIAP Cloud Games - Microsservico de Pagamentos (Fase 3)
+# FIAP Cloud Games - Orchestration AWS (Fase 3)
 
-![Build & Tests](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments/actions/workflows/build-and-test.yml/badge.svg)
-[![Version](https://img.shields.io/github/v/tag/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments?label=version&sort=semver)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments/tags)
+## 1. Visao geral do sistema
 
-Microsservico responsavel pelo ciclo de pagamentos da plataforma FIAP Cloud Games: criacao de transacoes, processamento de callback do gateway, estornos e publicacao de eventos para os demais servicos da plataforma.
+Este repositorio centraliza a documentacao arquitetural e a infraestrutura da plataforma FIAP Cloud Games na Fase 3.
 
-## Sumario
+A solucao adota arquitetura de microsservicos orientada a eventos, com foco em escalabilidade, desacoplamento e observabilidade em ambiente AWS.
 
-- [Arquitetura AWS (Fase 3)](#arquitetura-aws-fase-3)
-- [Diagrama de Arquitetura](#diagrama-de-arquitetura)
-- [Fluxo Assincrono](#fluxo-assincrono)
-- [Responsabilidades do Microsservico](#responsabilidades-do-microsservico)
-- [Fluxos de Integracao](#fluxos-de-integracao)
-- [Como Rodar o Projeto](#como-rodar-o-projeto)
-- [Estrutura de Pastas](#estrutura-de-pastas)
-- [Arquitetura do Projeto (Clean Architecture)](#arquitetura-do-projeto-clean-architecture)
-- [Tecnologias Utilizadas](#tecnologias-utilizadas)
-- [Variaveis de Ambiente](#variaveis-de-ambiente)
-- [Repositorios Relacionados](#repositorios-relacionados)
+## 2. Arquitetura AWS (Fase 3)
 
----
+A arquitetura final do sistema e composta por:
 
-## Arquitetura AWS (Fase 3)
+- Amazon ECR para armazenamento e versionamento de imagens de container.
+- Amazon ECS com AWS Fargate para execucao dos microsservicos.
+- Amazon SQS como backbone de comunicacao assincrona por eventos.
+- AWS Lambda para processamento de notificacoes.
+- Amazon CloudWatch para logs e monitoramento operacional.
+- Terraform para provisionamento e evolucao da infraestrutura como codigo.
 
-A entrega da Fase 3 e executada integralmente em AWS, com deploy de servicos conteinerizados, mensageria assincrona e processamento orientado a eventos.
+## 3. Diagrama de arquitetura global (Mermaid)
 
-Servicos AWS utilizados:
+```mermaid
+flowchart TB
+    Client[Client Applications]
 
-- Amazon ECR para versionamento e armazenamento de imagens
-- Amazon ECS com Fargate para execucao do microsservico
-- Amazon SQS para filas e intercambio assincrono de mensagens
-- AWS Lambda para processamento de notificacoes orientadas a evento
-- Amazon CloudWatch para logs, metricas e observabilidade operacional
-- Terraform (via repositorio de orquestracao) para provisionamento de infraestrutura
+    subgraph ECS_AWS_Fargate[ECS / AWS Fargate]
+        Users[Users Service]
+        Catalog[Catalog Service]
+        Payments[Payments Service]
+    end
 
----
+    SQS[(Amazon SQS)]
+    Lambda[Notifications Lambda]
+    CW[(Amazon CloudWatch)]
 
-## Diagrama de Arquitetura
+    Client --> Users
+    Client --> Catalog
+    Client --> Payments
+
+    Catalog --> SQS
+    Payments --> SQS
+    SQS --> Lambda
+
+    Users --> CW
+    Catalog --> CW
+    Payments --> CW
+    Lambda --> CW
+```
+
+## 4. Descricao dos microsservicos
+
+### Users
+- Responsavel por cadastro de usuarios, autenticacao e autorizacao.
+- Expoe funcionalidades de identidade para os demais dominios.
+
+### Catalog
+- Responsavel por catalogo de jogos e regras de negocio de compra.
+- Publica eventos de dominio para inicio de processamento assincrono.
+
+### Payments
+- Responsavel pelo processamento de pagamentos.
+- Publica eventos de resultado de pagamento para continuidade do fluxo.
+
+### Notifications (Lambda)
+- Implementado em AWS Lambda para processamento orientado a eventos.
+- Consome mensagens da camada assincrona e executa envio de notificacoes.
+
+## 5. Comunicacao entre servicos
+
+A comunicacao assincrona utiliza Amazon SQS como backbone de eventos entre os componentes de dominio.
+
+Padrao adotado:
+- Produtores publicam eventos de negocio no SQS.
+- Consumidores processam eventos de forma desacoplada.
+- Falhas transitorias podem ser tratadas por retry e politicas de fila.
+
+## 6. Fluxo assincrono principal (Mermaid)
 
 ```mermaid
 flowchart LR
-    Client[API Gateway / Servicos de Dominio] --> ECS[Payments Service on ECS Fargate]
-    ECS --> SQL[(SQL Server)]
-    ECS --> SQS_CMD[SQS - payments.commands]
-    ECS --> SQS_EVT[SQS - catalog.events / notifications.events]
-    SQS_EVT --> LAMBDA[AWS Lambda - Notifications Processor]
-    ECS --> CW[Amazon CloudWatch Logs]
-    LAMBDA --> CW
+    Catalog[Catalog Service] --> SQS[(Amazon SQS)]
+    Payments[Payments Service] --> SQS
+    SQS --> Lambda[Notifications Lambda]
 ```
 
----
+## 7. Infraestrutura AWS
 
-## Fluxo Assincrono
+### Amazon ECR
+- Repositorios de imagem para Users, Catalog, Payments e artefatos relacionados.
 
-```mermaid
-sequenceDiagram
-    participant Catalog as Catalog Service
-    participant SQSCommands as SQS payments.commands
-    participant Payments as Payments Service
-    participant SQSEvents as SQS catalog.events / notifications.events
-    participant Lambda as AWS Lambda Notifications
+### Amazon ECS/Fargate
+- Runtime de execucao para servicos conteinerizados.
+- Escalabilidade horizontal por servico e isolamento por task.
 
-    Catalog->>SQSCommands: Publish Event (InitiatePaymentCommand)
-    Payments->>SQSCommands: Consume Message
-    Payments->>Payments: Process Event (create transaction + payment link)
-    Payments->>SQSEvents: Publish Event (PaymentLinkGeneratedEvent)
-    Lambda->>SQSEvents: Consume Message
-    Lambda->>Lambda: Process Event (notification workflow)
-```
+### Amazon SQS
+- Canal central de mensageria assincrona entre dominios.
 
----
+### AWS Lambda
+- Camada de processamento de notificacoes acionada por eventos.
 
-## Responsabilidades do Microsservico
+### Amazon CloudWatch
+- Centralizacao de logs, metricas e visibilidade operacional.
 
-- Gerar links de pagamento a partir de comandos recebidos
-- Processar callbacks do gateway no endpoint de webhook
-- Atualizar status de transacoes (Succeeded, Failed, Cancelled, Refunded)
-- Processar solicitacoes de estorno
-- Publicar eventos de dominio para os servicos de Catalogo e Notificacoes
-- Expor endpoint HTTP para simulacao e validacao de callbacks de pagamento
+### Terraform
+- Provisionamento da infraestrutura AWS e padronizacao de ambientes.
 
----
+## 8. Como executar (alto nivel)
 
-## Fluxos de Integracao
+1. Configurar credenciais AWS e variaveis de ambiente do projeto.
+2. Provisionar infraestrutura com Terraform no diretorio terraform.
+3. Buildar imagens dos microsservicos e publicar no Amazon ECR.
+4. Atualizar definicoes de deploy para uso das imagens publicadas.
+5. Executar servicos em Amazon ECS/Fargate e validar saude das aplicacoes.
+6. Validar fluxo assincrono via Amazon SQS e processamento em AWS Lambda.
+7. Acompanhar logs e metricas no Amazon CloudWatch.
 
-### 1. Iniciacao de Pagamento
+## 9. Repositorios relacionados
 
-```mermaid
-sequenceDiagram
-    participant Catalog as Catalog Service
-    participant SQSCommands as SQS payments.commands
-    participant Payments as Payments Service
-    participant SQSEvents as SQS catalog.events / notifications.events
-
-    Catalog->>SQSCommands: Publish Event (InitiatePaymentCommand)
-    Payments->>SQSCommands: Consume Message
-    Payments->>Payments: Process Event (create payment + link)
-    Payments->>SQSEvents: Publish Event (PaymentLinkGeneratedEvent)
-```
-
-Entrada:
-
-- Queue: payments.commands
-- Message: InitiatePaymentCommand
-- Campos: OrderId, Amount, UserId, UserEmail
-
-Saida:
-
-- Queue: catalog.events e notifications.events
-- Event: PaymentLinkGeneratedEvent
-- Campos: OrderId, UserEmail, PaymentTransactionId, PaymentLinkUrl
-
-### 2. Processamento de Pagamento (Webhook)
-
-```mermaid
-sequenceDiagram
-    participant User as Usuario
-    participant Gateway as Payment Gateway
-    participant Payments as Payments Service
-    participant SQSEvents as SQS catalog.events / notifications.events
-
-    User->>Gateway: Acessa link de pagamento
-    Gateway->>Payments: POST /api/webhooks/gateway-notification
-    Payments->>Payments: Process Event (update payment status)
-    alt Pagamento aprovado
-        Payments->>SQSEvents: Publish Event (PaymentSucceededEvent)
-    else Pagamento rejeitado/cancelado
-        Payments->>SQSEvents: Publish Event (PaymentFailedEvent)
-    end
-```
-
-Endpoint:
-
-- URL: POST /api/webhooks/gateway-notification
-- Header: X-WEBHOOK-API-KEY
-- Payload: PaymentGatewayCallbackDto
-
-### 3. Estorno de Pagamento
-
-```mermaid
-sequenceDiagram
-    participant Catalog as Catalog Service
-    participant SQSCommands as SQS payments.commands
-    participant Payments as Payments Service
-    participant SQSEvents as SQS catalog.events / notifications.events
-
-    Catalog->>SQSCommands: Publish Event (RefundPaymentCommand)
-    Payments->>SQSCommands: Consume Message
-    Payments->>Payments: Process Event (validate and refund)
-    alt Estorno concluido
-        Payments->>SQSEvents: Publish Event (PaymentRefundedEvent)
-    else Erro no estorno
-        Payments->>SQSEvents: Publish Event (PaymentFailedEvent)
-    end
-```
-
-Entrada:
-
-- Queue: payments.commands
-- Message: RefundPaymentCommand
-- Campos: OrderId, UserId, Reason
-
-Saida:
-
-- Queue: catalog.events e notifications.events
-- Events: PaymentRefundedEvent, PaymentFailedEvent
-
----
-
-## Como Rodar o Projeto
-
-### Pre-requisitos
-
-- Git
-- .NET SDK 8+
-- SQL Server acessivel para a aplicacao
-- dotnet-ef (restaurado via tool manifest)
-
-### Execucao local com .NET
-
-1. Clonar o repositorio
-
-   ```bash
-   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments.git
-   cd cloud-games-fase-3-payments
-   ```
-
-2. Restaurar ferramentas e dependencias
-
-   ```bash
-   dotnet tool restore
-   dotnet restore ./cloud-games-fase-3-payments.sln
-   ```
-
-3. Configurar secrets locais
-
-   ```bash
-   cd src/Fiap.CloudGames.Worker
-   dotnet user-secrets init
-   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=CloudGamesPayments;User Id=sa;Password=SuaSenha;TrustServerCertificate=True;"
-   dotnet user-secrets set "PaymentSettings:WebhookApiKey" "your-local-api-key-for-testing"
-   ```
-
-4. Aplicar migracoes
-
-   ```bash
-   cd ../../
-   dotnet ef database update --project src/Fiap.CloudGames.Infrastructure --startup-project src/Fiap.CloudGames.Worker --context AppDbContext
-   ```
-
-5. Executar o servico
-
-   ```bash
-   dotnet run --project src/Fiap.CloudGames.Worker
-   ```
-
-6. Validar endpoints
-
-- Swagger UI: http://localhost:5000/swagger
-- OpenAPI JSON: http://localhost:5000/swagger/v1/swagger.json
-- Health check live: http://localhost:5000/health/live
-- Health check ready: http://localhost:5000/health/ready
-
-### Deploy e infraestrutura em AWS
-
-Provisionamento, pipelines e infraestrutura de execucao em AWS estao centralizados no repositorio de orquestracao:
-
-- https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws
-
----
-
-## Estrutura de Pastas
-
-```text
-.
-├── .config/
-├── src/
-│   ├── Fiap.CloudGames.Worker/
-│   ├── Fiap.CloudGames.Application/
-│   │   └── Payments/
-│   ├── Fiap.CloudGames.Domain/
-│   │   └── Payments/
-│   ├── Fiap.CloudGames.Infrastructure/
-│   │   ├── Payments/
-│   │   └── Persistence/
-│   └── Fiap.CloudGames.Payments.Lambda/
-├── tests/
-│   └── Fiap.CloudGames.Tests/
-├── Dockerfile
-├── cloud-games-fase-3-payments.sln
-└── README.md
-```
-
----
-
-## Arquitetura do Projeto (Clean Architecture)
-
-O microsservico adota Clean Architecture para isolamento de responsabilidades e evolucao segura de regras de negocio.
-
-Camadas:
-
-- Worker: exposicao HTTP, composicao da aplicacao e bootstrap
-- Application: casos de uso, handlers, eventos e contratos de aplicacao
-- Domain: entidades, enums e contratos de dominio
-- Infrastructure: persistencia, integracoes externas e implementacoes tecnicas
-- Lambda: publicacao/processamento de eventos para notificacoes na arquitetura AWS
-
----
-
-## Tecnologias Utilizadas
-
-- .NET 8 / ASP.NET Core
-- Entity Framework Core (SQL Server)
-- AWS SDK for .NET (SQS)
-- AWS Lambda (.NET)
-- Amazon ECS Fargate
-- Amazon ECR
-- Amazon SQS
-- Amazon CloudWatch
-- Terraform (repositorio de orquestracao)
-- Swagger / OpenAPI
-- Serilog
-
----
-
-## Variaveis de Ambiente
-
-### Runtime da aplicacao
-
-| Variavel | Descricao | Exemplo |
-|---|---|---|
-| ASPNETCORE_ENVIRONMENT | Ambiente de execucao | Development |
-| ConnectionStrings__DefaultConnection | Connection string do banco de dados | Server=localhost,1433;Database=CloudGamesPayments;User Id=sa;Password=***;TrustServerCertificate=True; |
-| PaymentSettings__WebhookApiKey | API key para autenticacao do webhook | your-local-api-key-for-testing |
-| Queues__Payments__Commands | Nome da fila de comandos de pagamentos | payments.commands |
-| Queues__Payments__Events | Nome da fila de eventos de pagamentos | payments.events |
-| Queues__Catalog__Events | Nome da fila de eventos de catalogo | catalog.events |
-| Queues__Notifications__Events | Nome da fila de eventos de notificacoes | notifications.events |
-
-### Runtime da Lambda
-
-| Variavel | Descricao | Exemplo |
-|---|---|---|
-| PAYMENTS_NOTIFICATIONS_QUEUE_URL | URL da fila SQS de notificacoes | https://sqs.us-east-1.amazonaws.com/123456789012/payments-notifications |
-| CORRELATION_ID | Correlation ID para rastreabilidade do evento | 9f1d0c4a-7f2e-4f86-9f17-7bb6f9f1e2ac |
-
----
-
-## Repositorios Relacionados
-
-- Orquestracao AWS: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws
-- Usuarios: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users
-- Catalogo: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog
-- Notificacoes: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications
+- Users: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users
+- Catalog: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog
+- Payments: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments
+- Notifications: https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications
