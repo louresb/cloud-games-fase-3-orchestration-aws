@@ -25,7 +25,7 @@ Este documento descreve o fluxo de trabalho recomendado para colaborar no reposi
 Também é possível criar Issues diretamente pelo **board Kanban**:
 
 1. No projeto `Cloud Games (TC2)`, clique em **“Add item → Create new issue”**.  
-2. Selecione o repositório correto (`cloud-games-fase-2-{users|catalog|payments|notifications}`) como destino.  
+2. Selecione o repositório correto (`cloud-games-fase-3-{users|catalog|payments|notifications}`) como destino.  
 3. O card já será criado automaticamente como **Issue** e vinculado ao projeto.  
 
 ## Branch

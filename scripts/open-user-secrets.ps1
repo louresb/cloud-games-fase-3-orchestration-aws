@@ -24,16 +24,16 @@ foreach ($Servico in $Servicos) {
 
     switch ($Servico) {
         "users" {
-            $caminhoProjeto = "..\cloud-games-fase-2-users\src\Fiap.CloudGames.API\Fiap.CloudGames.API.csproj"
+            $caminhoProjeto = "..\cloud-games-fase-3-users\src\Fiap.CloudGames.API\Fiap.CloudGames.API.csproj"
         }
         "catalog" {
-            $caminhoProjeto = "..\cloud-games-fase-2-catalog\src\Fiap.CloudGames.API\Fiap.CloudGames.API.csproj"
+            $caminhoProjeto = "..\cloud-games-fase-3-catalog\src\Fiap.CloudGames.API\Fiap.CloudGames.API.csproj"
         }
         "payments" {
-            $caminhoProjeto = "..\cloud-games-fase-2-payments\src\Fiap.CloudGames.Worker\Fiap.CloudGames.Worker.csproj"
+            $caminhoProjeto = "..\cloud-games-fase-3-payments\src\Fiap.CloudGames.Worker\Fiap.CloudGames.Worker.csproj"
         }
         "notifications" {
-            $caminhoProjeto = "..\cloud-games-fase-2-notifications\src\Fiap.CloudGames.Worker\Fiap.CloudGames.Worker.csproj"
+            $caminhoProjeto = "..\cloud-games-fase-3-notifications\src\Fiap.CloudGames.Worker\Fiap.CloudGames.Worker.csproj"
         }
         default {
             Write-Host "Serviço desconhecido: $Servico" -ForegroundColor Red

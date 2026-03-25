@@ -1,0 +1,23 @@
+# Example input values for local development.
+#
+# Intended use:
+# - Copy values to a local terraform.tfvars (not committed) when needed.
+
+project_name = "cloud-games"
+environment  = "dev"
+aws_region   = "us-east-1"
+
+ecr_users_repository_name         = "cloud-games-users-svc"
+ecr_payments_repository_name      = "cloud-games-payments-svc"
+ecr_notifications_repository_name = "cloud-games-notifications-svc"
+ecr_catalog_repository_name       = "cloud-games-catalog-svc"
+
+main_sqs_queue_name        = "payment-notification-flow"
+main_sqs_queue_name_prefix = "cloud-games"
+
+notifications_image_uri          = "767397954186.dkr.ecr.us-east-1.amazonaws.com/cloud-games-notifications-svc:aws-firstboot"
+notifications_service_name       = "notifications"
+notifications_task_cpu           = 256
+notifications_task_memory        = 512
+notifications_desired_count      = 1
+notifications_log_retention_days = 7

@@ -10,22 +10,22 @@
 
 1. Crie uma pasta para agrupar os repositórios e navegue até ela no terminal.
    ```powershell
-   mkdir 'tech-challenge-fase-2'
-   cd '.\tech-challenge-fase-2\'
+   mkdir 'tech-challenge-fase-3'
+   cd '.\tech-challenge-fase-3\'
    ```
 
 2. Clonar os repositórios (crie uma pasta e clone todos dentro dela):
    ```powershell
-   git clone https://github.com/FIAP-10NET-Grupo-30/cloud-games-fase-2-orchestration.git
-   git clone https://github.com/FIAP-10NET-Grupo-30/cloud-games-fase-2-users.git
-   git clone https://github.com/FIAP-10NET-Grupo-30/cloud-games-fase-2-catalog.git
-   git clone https://github.com/FIAP-10NET-Grupo-30/cloud-games-fase-2-notifications.git
-   git clone https://github.com/FIAP-10NET-Grupo-30/cloud-games-fase-2-payments.git
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws.git
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users.git
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog.git
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications.git
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments.git
    ```
 
 3. Navegar até o diretório de orquestração:
    ```powershell
-   cd .\cloud-games-fase-2-orchestration\
+   cd .\cloud-games-fase-3-orchestration-aws\
    ```
 
 4. Configurar as variáveis de ambiente
