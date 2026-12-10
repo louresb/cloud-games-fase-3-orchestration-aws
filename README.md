@@ -1,3 +1,5 @@
+<!-- readme-language: pt-BR -->
+
 # FIAP Cloud Games - Orchestration AWS (Fase 3)
 
 ## 1. Visao geral do sistema
